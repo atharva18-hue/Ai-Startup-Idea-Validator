@@ -1,5 +1,5 @@
 # utils.py - Dynamic SWOT Analyzer
-import random
+import re
 
 # Predefined SWOT keyword mapping
 SWOT_KEYWORDS = {
@@ -35,15 +35,31 @@ SWOT_KEYWORDS = {
     }
 }
 
+
+def _keyword_matches(keyword, text):
+    """Match a keyword as a whole word or phrase (word-boundary aware).
+
+    Plain substring matching misfires on short keywords: "AI" would match
+    inside "said" or "available". Word boundaries keep matches precise,
+    while still matching hyphenated uses like "AI-powered".
+    """
+    pattern = r"\b" + re.escape(keyword.lower()) + r"\b"
+    return re.search(pattern, text) is not None
+
+
 def analyze_idea(text):
     """
     Dynamic SWOT analysis based on keywords in the startup idea.
+
+    Matching is case-insensitive and word-boundary aware, and results are
+    deterministic: the same idea always returns the same SWOT (first 3
+    items per category, in defined order) instead of a random sample.
     """
     text = text.lower()
     swot_result = {"Strengths": [], "Weaknesses": [], "Opportunities": [], "Threats": []}
 
     for keyword, items in SWOT_KEYWORDS.items():
-        if keyword.lower() in text:
+        if _keyword_matches(keyword, text):
             for key in swot_result:
                 swot_result[key].extend(items[key])
 
@@ -56,9 +72,8 @@ def analyze_idea(text):
             "Threats": ["Competition", "Regulatory risk"]
         }
 
-    # Optional: randomly select up to 3 items per category for brevity
+    # Keep at most 3 items per category, in defined order (deterministic)
     for key in swot_result:
-        if len(swot_result[key]) > 3:
-            swot_result[key] = random.sample(swot_result[key], 3)
+        swot_result[key] = swot_result[key][:3]
 
     return swot_result
