@@ -68,13 +68,34 @@ analyze_button = st.sidebar.button("🚀 Analyze Idea")
 st.title("🚀 AI Startup Idea Validator")
 st.subheader("LangChain + BERT Demo")
 
+# Keep ideas to a short description: very long pasted text skews the
+# keyword SWOT and can blow up the sentiment model input.
+MAX_IDEA_LENGTH = 500
+
 if analyze_button and idea_input.strip() != "":
+    if len(idea_input.strip()) > MAX_IDEA_LENGTH:
+        st.warning(
+            f"Please keep your idea under {MAX_IDEA_LENGTH} characters "
+            f"(currently {len(idea_input.strip())}). A short description gives a sharper analysis."
+        )
+        st.stop()
     st.markdown("## 🔍 Analysis Results")
 
     # --- Analyze ---
+    # SWOT is local and always runs; sentiment + competitors depend on
+    # external models/services, so a failure there warns instead of
+    # crashing the whole analysis.
     swot = analyze_idea(idea_input)
-    sentiment = get_sentiment(idea_input)
-    competitors = fetch_competitors(idea_input)
+    try:
+        sentiment = get_sentiment(idea_input)
+    except Exception as e:
+        st.warning(f"Sentiment analysis is unavailable right now ({e}). Showing SWOT and competitors only.")
+        sentiment = None
+    try:
+        competitors = fetch_competitors(idea_input)
+    except Exception as e:
+        st.warning(f"Could not load competitors right now ({e}).")
+        competitors = []
 
     # --- SWOT Cards ---
     col1, col2 = st.columns(2)
@@ -107,12 +128,14 @@ if analyze_button and idea_input.strip() != "":
     ax.set_ylim(0, max(scores)+1)
     ax.tick_params(colors='white')
     st.pyplot(fig)
+    plt.close(fig)  # free the figure: repeated analyses leaked one per run
 
     # --- Sentiment ---
-    st.markdown("### 📝 Sentiment Analysis")
-    st.markdown(f"<div class='swot-card' style='border-left:5px solid #facc15'>"
-                f"**Sentiment:** {sentiment['sentiment']}  |  **Score:** {sentiment['score']}</div>",
-                unsafe_allow_html=True)
+    if sentiment is not None:
+        st.markdown("### 📝 Sentiment Analysis")
+        st.markdown(f"<div class='swot-card' style='border-left:5px solid #facc15'>"
+                    f"**Sentiment:** {sentiment['sentiment']}  |  **Score:** {sentiment['score']}</div>",
+                    unsafe_allow_html=True)
 
     # --- Competitors ---
     st.markdown("### 🏆 Top Competitors")
